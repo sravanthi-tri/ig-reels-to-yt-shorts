@@ -6,6 +6,8 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
+MAX_UPLOADS_PER_RUN = 5  # Stays safely within YouTube's 10,000 daily quota units
+
 
 def get_youtube_service():
     creds = Credentials(
@@ -40,7 +42,7 @@ def upload_short(youtube, video_path: Path, title: str):
     body = {
         "snippet": {
             "title": title,
-            "description": "Uploaded automatically via GitHub Actions #shorts",
+            "description": "Uploaded automatically #shorts",
             "categoryId": "22",
         },
         "status": {
@@ -58,26 +60,43 @@ def upload_short(youtube, video_path: Path, title: str):
 
 def main():
     reels_file = Path("reels.txt")
+    uploaded_file = Path("uploaded.txt")
+
     if not reels_file.exists():
         print("No reels.txt found.")
         return
 
-    urls = [
-        line.strip()
+    already_uploaded = set()
+    if uploaded_file.exists():
+        already_uploaded = {
+            line.strip().split("?")[0]
+            for line in uploaded_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        }
+
+    pending_urls = [
+        line.strip().split("?")[0]
         for line in reels_file.read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.strip().startswith("#")
+        if line.strip()
+        and not line.strip().startswith("#")
+        and line.strip().split("?")[0] not in already_uploaded
     ]
-    if not urls:
-        print("No Reel URLs in reels.txt.")
+
+    if not pending_urls:
+        print("All Reels in reels.txt have already been uploaded.")
         return
 
+    batch = pending_urls[:MAX_UPLOADS_PER_RUN]
     youtube = get_youtube_service()
+
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
-        for url in urls:
+        for url in batch:
             print(f"Processing: {url}")
             video_path, title = download_reel(url, tmp_path)
             upload_short(youtube, video_path, title)
+            with uploaded_file.open("a", encoding="utf-8") as f:
+                f.write(url + "\n")
 
 
 if __name__ == "__main__":
