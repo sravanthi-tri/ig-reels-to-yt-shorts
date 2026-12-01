@@ -31,7 +31,16 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: python main.py
+          IG_COOKIES: ${{ secrets.IG_COOKIES }}
+        run: |
+          if [ -n "$IG_COOKIES" ]; then
+            printf '%s\n' "$IG_COOKIES" > cookies.txt
+            echo "cookies.txt size: $(wc -c < cookies.txt) bytes"
+          else
+            echo "WARNING: IG_COOKIES is empty"
+          fi
+          python main.py
+          rm -f cookies.txt
 
       - name: Save uploaded history
         run: |
