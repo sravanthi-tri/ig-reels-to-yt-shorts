@@ -29,6 +29,9 @@ def download_reel(url: str, out_dir: Path) -> tuple[Path, str]:
         "noplaylist": True,
         "quiet": True,
     }
+    if Path("cookies.txt").exists():
+        ydl_opts["cookiefile"] = "cookies.txt"
+
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=True)
         video_id = info.get("id", "reel")
@@ -104,10 +107,13 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             print(f"Processing: {url}")
-            video_path, title = download_reel(url, tmp_path)
-            upload_short(youtube, video_path, title)
-            with uploaded_file.open("a", encoding="utf-8") as f:
-                f.write(url + "\n")
+            try:
+                video_path, title = download_reel(url, tmp_path)
+                upload_short(youtube, video_path, title)
+                with uploaded_file.open("a", encoding="utf-8") as f:
+                    f.write(url + "\n")
+            except Exception as e:
+                print(f"Skipping {url} due to error: {e}")
 
 
 if __name__ == "__main__":
