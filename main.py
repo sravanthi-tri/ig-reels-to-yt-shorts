@@ -6,7 +6,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-MAX_UPLOADS_PER_RUN = 10  # Stays safely within YouTube's 10,000 daily quota units
+MAX_UPLOADS_PER_RUN = 5  # Stays safely within daily upload limits
 
 
 def get_youtube_service():
@@ -31,7 +31,18 @@ def download_reel(url: str, out_dir: Path) -> tuple[Path, str]:
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=True)
-        filename = Path(ydl.prepare_filename(info))
+        video_id = info.get("id", "reel")
+
+        # Check the exact merged .mp4 path first, then fall back to any downloaded video in out_dir
+        expected_mp4 = out_dir / f"{video_id}.mp4"
+        if expected_mp4.exists():
+            filename = expected_mp4
+        else:
+            files = [f for f in out_dir.iterdir() if f.is_file() and f.suffix != ".part"]
+            if not files:
+                raise FileNotFoundError(f"No downloaded video file found for {url}")
+            filename = files[0]
+
         title = (info.get("title") or "Instagram Reel")[:95]
         if "#shorts" not in title.lower():
             title = f"{title} #shorts"[:100]
@@ -89,9 +100,9 @@ def main():
     batch = pending_urls[:MAX_UPLOADS_PER_RUN]
     youtube = get_youtube_service()
 
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_path = Path(tmp)
-        for url in batch:
+    for url in batch:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
             print(f"Processing: {url}")
             video_path, title = download_reel(url, tmp_path)
             upload_short(youtube, video_path, title)
