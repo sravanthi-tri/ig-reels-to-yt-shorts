@@ -6,7 +6,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-MAX_UPLOADS_PER_RUN = 5  # Stays safely within YouTube's 10,000 daily quota units
+MAX_UPLOADS_PER_RUN = 10  # Stays safely within YouTube's 10,000 daily quota units
 
 
 def get_youtube_service():
